@@ -9,3 +9,8 @@ cd "$DIR"
 
 # Lance le benchmark de la partie 1
 ./src/part1/benchmark_part1.sh "$TARGET"
+
+# Lance le benchmark du verrou de la partie 2 (seulement quand on lance tout)
+if [ "$TARGET" = "all" ]; then
+    ./src/part2/benchmark_compare_lock.sh
+fi
