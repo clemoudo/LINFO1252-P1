@@ -5,6 +5,7 @@ Génère les graphiques d'évaluation des performances pour :
   - Le problème des philosophes
   - Le problème des producteurs-consommateurs
   - Le problème des lecteurs-écrivains
+  - Les verrous à attente active de la partie 2 (tâches 2.2 et 2.3)
 
 Utilisation :
   python3 graphes/generate_plot.py                                      # Lit dans 'data/' et écrit dans 'graphes/'
@@ -149,6 +150,80 @@ def plot_benchmark(key, config, csv_path, output_dir="graphes"):
     return True
 
 
+def plot_compare_lock(data_dir, output_dir="graphes"):
+    """Trace sur une même figure les deux verrous à attente active (tâches 2.2 et 2.3)."""
+    courbes = [
+        ("Test-and-set", "compare_lock_tas.csv", "#ff7f0e"),
+        ("Test-and-test-and-set", "compare_lock_tatas.csv", "#1f77b4"),
+    ]
+
+    fig, ax = plt.subplots(figsize=(8, 5.5))
+    max_y = 0.0
+    tous_threads = set()
+
+    for label, filename, color in courbes:
+        csv_path = os.path.join(data_dir, filename)
+        data = load_csv(csv_path)
+
+        if data is None:
+            print(f"Fichier introuvable : '{csv_path}' (ignorer)", file=sys.stderr)
+            continue
+
+        threads, means, stds, _ = data
+        if not threads:
+            continue
+
+        print(f"\nRésultats pour '{label}' ({csv_path}) :")
+        for t, m, s in zip(threads, means, stds):
+            print(f"   - {t:2d} threads : moyenne = {m:.3f} s  |  écart-type = {s:.3f} s")
+
+        ax.errorbar(
+            threads,
+            means,
+            yerr=stds,
+            fmt='-o',
+            color=color,
+            ecolor=color,
+            elinewidth=1.6,
+            capsize=5,
+            capthick=1.5,
+            linewidth=1.8,
+            markersize=6,
+            label=f"{label} (moyenne ± écart-type, 5 mesures)"
+        )
+        max_y = max(max_y, max(m + s for m, s in zip(means, stds)))
+        tous_threads.update(threads)
+
+    if not tous_threads:
+        plt.close(fig)
+        return False
+
+    # Contrainte de l'énoncé : L'axe des y doit systématiquement commencer à 0
+    ax.set_ylim(bottom=0, top=max_y * 1.15)
+    ax.set_xticks(sorted(tous_threads))
+    ax.set_xlim(left=0, right=max(tous_threads) + 2)
+
+    ax.set_xlabel("Nombre de threads", fontsize=11, fontweight="bold", labelpad=8)
+    ax.set_ylabel("Temps d'exécution [secondes]", fontsize=11, fontweight="bold", labelpad=8)
+    ax.set_title("Verrous à attente active (32 768 sections critiques)", fontsize=12, fontweight="bold", pad=12)
+
+    ax.grid(True, linestyle="--", alpha=0.6)
+    ax.legend(loc="upper left", fontsize=10, framealpha=0.9)
+
+    plt.tight_layout()
+
+    os.makedirs(output_dir, exist_ok=True)
+    pdf_path = os.path.join(output_dir, "compare_lock.pdf")
+    png_path = os.path.join(output_dir, "compare_lock.png")
+
+    fig.savefig(pdf_path)
+    fig.savefig(png_path, dpi=300)
+    plt.close(fig)
+
+    print(f"   => Graphiques générés : {pdf_path} et {png_path}")
+    return True
+
+
 def resolve_data_path(path):
     """Résout le chemin vers data/ que le script soit lancé depuis la racine ou depuis graphes/."""
     if os.path.exists(path):
@@ -205,8 +280,12 @@ def main():
         if plot_benchmark(key, config, csv_file, output_dir=output_dir):
             generated += 1
 
+    # Partie 2 : les deux verrous à attente active sur une même figure
+    if plot_compare_lock(data_dir, output_dir):
+        generated += 1
+
     print("\n======================================================")
-    print(f" {generated} / {len(BENCHMARKS)} graphiques générés dans le dossier '{output_dir}/'.")
+    print(f" {generated} / {len(BENCHMARKS) + 1} graphiques générés dans le dossier '{output_dir}/'.")
     print("======================================================")
 
 
