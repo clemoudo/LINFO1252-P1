@@ -23,28 +23,34 @@ import matplotlib.pyplot as plt
 # Configuration des métadonnées pour chaque programme
 BENCHMARKS = {
     "philosophes": {
-        "filename": "philosophes.csv",
         "title": "Problème des philosophes (1 000 000 cycles)",
         "xlabel": "Nombre de philosophes (threads)",
         "output_prefix": "philosophes",
-        "color": "#1f77b4",  # Bleu
-        "ecolor": "#d62728", # Rouge
+        "series": [
+            {"label": "POSIX", "filename": "philosophes.csv", "color": "#1f77b4"},       # Bleu
+            {"label": "TAS", "filename": "philosophes_tas.csv", "color": "#ff7f0e"},      # Orange
+            {"label": "TTAS", "filename": "philosophes_tatas.csv", "color": "#2ca02c"},   # Vert
+        ],
     },
     "producer_consumer": {
-        "filename": "producer_consumer.csv",
         "title": "Problème des producteurs-consommateurs (131 072 éléments)",
         "xlabel": "Nombre total de threads (N/2 producteurs, N/2 consommateurs)",
         "output_prefix": "producer_consumer",
-        "color": "#2ca02c",  # Vert
-        "ecolor": "#d62728", # Rouge
+        "series": [
+            {"label": "POSIX", "filename": "producer_consumer.csv", "color": "#1f77b4"},
+            {"label": "TAS", "filename": "producer_consumer_tas.csv", "color": "#ff7f0e"},
+            {"label": "TTAS", "filename": "producer_consumer_tatas.csv", "color": "#2ca02c"},
+        ],
     },
     "reader_writer": {
-        "filename": "reader_writer.csv",
         "title": "Problème des lecteurs-écrivains (6 400 écritures, 25 400 lectures)",
         "xlabel": "Nombre total de threads (N/2 écrivains, N/2 lecteurs)",
         "output_prefix": "reader_writer",
-        "color": "#9467bd",  # Violet
-        "ecolor": "#d62728", # Rouge
+        "series": [
+            {"label": "POSIX", "filename": "reader_writer.csv", "color": "#1f77b4"},
+            {"label": "TAS", "filename": "reader_writer_tas.csv", "color": "#ff7f0e"},
+            {"label": "TTAS", "filename": "reader_writer_tatas.csv", "color": "#2ca02c"},
+        ],
     },
 }
 
@@ -83,50 +89,64 @@ def load_csv(csv_path):
     return threads, means, stds, all_runs
 
 
-def plot_benchmark(key, config, csv_path, output_dir="graphes"):
-    """Génère et sauvegarde le graphique pour un benchmark donné."""
-    data = load_csv(csv_path)
-
-    if data is None:
-        print(f"Fichier introuvable : '{csv_path}' (ignorer)", file=sys.stderr)
-        return False
-
-    threads, means, stds, _ = data
-    if not threads:
-        print(f"Aucune donnée valide dans '{csv_path}'.", file=sys.stderr)
-        return False
-
-    print(f"\nRésultats pour '{key}' ({csv_path}) :")
-    for t, m, s in zip(threads, means, stds):
-        print(f"   - {t:2d} threads : moyenne = {m:.3f} s  |  écart-type = {s:.3f} s")
-
-    os.makedirs(output_dir, exist_ok=True)
+def plot_benchmark(key, config, data_dir, output_dir="graphes", series=None):
+    """Génère et sauvegarde le graphique multi-séries pour un benchmark donné."""
+    if series is None:
+        series = config["series"]
 
     fig, ax = plt.subplots(figsize=(8, 5.5))
+    max_y = 0.0
+    tous_threads = set()
+    plotted = 0
 
-    # Tracé avec moyenne et barres d'erreur représentant l'écart-type
-    ax.errorbar(
-        threads,
-        means,
-        yerr=stds,
-        fmt='-o',
-        color=config["color"],
-        ecolor=config["ecolor"],
-        elinewidth=1.6,
-        capsize=5,
-        capthick=1.5,
-        linewidth=1.8,
-        markersize=6,
-        label='Temps moyen ± écart-type (5 mesures)'
-    )
+    for serie in series:
+        csv_path = serie.get("path") or os.path.join(data_dir, serie["filename"])
+        data = load_csv(csv_path)
+
+        if data is None:
+            print(f"Fichier introuvable : '{csv_path}' (ignorer)", file=sys.stderr)
+            continue
+
+        threads, means, stds, _ = data
+        if not threads:
+            print(f"Aucune donnée valide dans '{csv_path}'.", file=sys.stderr)
+            continue
+
+        print(f"\nRésultats pour '{key}' - {serie['label']} ({csv_path}) :")
+        for t, m, s in zip(threads, means, stds):
+            print(f"   - {t:2d} threads : moyenne = {m:.3f} s  |  écart-type = {s:.3f} s")
+
+        color = serie["color"]
+        # Tracé avec moyenne et barres d'erreur représentant l'écart-type
+        ax.errorbar(
+            threads,
+            means,
+            yerr=stds,
+            fmt='-o',
+            color=color,
+            ecolor=color,
+            elinewidth=1.6,
+            capsize=5,
+            capthick=1.5,
+            linewidth=1.8,
+            markersize=6,
+            label=f"{serie['label']} (moyenne ± écart-type, 5 mesures)"
+        )
+
+        max_y = max(max_y, max(m + s for m, s in zip(means, stds)))
+        tous_threads.update(threads)
+        plotted += 1
+
+    if not plotted:
+        plt.close(fig)
+        return False
 
     # Contrainte de l'énoncé : L'axe des y doit systématiquement commencer à 0
-    max_y = max(m + s for m, s in zip(means, stds)) if means else 1.0
     ax.set_ylim(bottom=0, top=max_y * 1.15)
 
     # Graduation explicite sur les puissances de 2 mesurées
-    ax.set_xticks(threads)
-    ax.set_xlim(left=0, right=max(threads) + 2)
+    ax.set_xticks(sorted(tous_threads))
+    ax.set_xlim(left=0, right=max(tous_threads) + 2)
 
     # Titres clairs et explicites
     ax.set_xlabel(config["xlabel"], fontsize=11, fontweight="bold", labelpad=8)
@@ -139,6 +159,7 @@ def plot_benchmark(key, config, csv_path, output_dir="graphes"):
 
     plt.tight_layout()
 
+    os.makedirs(output_dir, exist_ok=True)
     pdf_path = os.path.join(output_dir, f"{config['output_prefix']}.pdf")
     png_path = os.path.join(output_dir, f"{config['output_prefix']}.png")
 
@@ -244,15 +265,26 @@ def main():
         name = os.path.splitext(os.path.basename(target_csv))[0]
         output_dir = arg2 if arg2 else "graphes"
 
+        if name.endswith("_tatas"):
+            label, color = "TTAS", "#2ca02c"
+        elif name.endswith("_tas"):
+            label, color = "TAS", "#ff7f0e"
+        else:
+            label, color = "POSIX", "#1f77b4"
+
         config = BENCHMARKS.get(name, {
-            "filename": os.path.basename(target_csv),
             "title": f"Évaluation des performances - {name}",
             "xlabel": "Nombre total de threads",
             "output_prefix": name,
-            "color": "#1f77b4",
-            "ecolor": "#d62728",
         })
-        plot_benchmark(name, config, target_csv, output_dir=output_dir)
+        series = [{"label": label, "path": target_csv, "color": color}]
+        plot_benchmark(
+            name,
+            config,
+            os.path.dirname(target_csv) or ".",
+            output_dir=output_dir,
+            series=series,
+        )
         return
 
     # CAS 2 : L'argument est un dossier
@@ -276,8 +308,7 @@ def main():
 
     generated = 0
     for key, config in BENCHMARKS.items():
-        csv_file = os.path.join(data_dir, config["filename"])
-        if plot_benchmark(key, config, csv_file, output_dir=output_dir):
+        if plot_benchmark(key, config, data_dir, output_dir=output_dir):
             generated += 1
 
     # Partie 2 : les deux verrous à attente active sur une même figure
