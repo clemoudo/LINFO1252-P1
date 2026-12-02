@@ -22,7 +22,12 @@ target_link_libraries(producer_consumer PRIVATE Threads::Threads)
 add_executable(reader_writer src/part1/reader_writer.c)
 target_link_libraries(reader_writer PRIVATE Threads::Threads)
 
+add_executable(compare_lock src/part2/compare_lock.c)
+target_link_libraries(compare_lock PRIVATE Threads::Threads)
+
 enable_testing()
 add_test(NAME test_philosophes COMMAND philosophes 2)
 add_test(NAME test_prodcons COMMAND producer_consumer 2 2)
 add_test(NAME test_readwrite COMMAND reader_writer 2 2)
+add_test(NAME test_compare_lock_tas COMMAND compare_lock tas 2)
+add_test(NAME test_compare_lock_tatas COMMAND compare_lock tatas 2)
