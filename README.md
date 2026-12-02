@@ -29,8 +29,18 @@ L'objectif est d'étudier, implémenter et évaluer les performances d'applicati
 │       ├── benchmark_compare_lock.sh  # Mesures des verrous (tâches 2.2 et 2.3)
 │       ├── compare_lock.c             # Programme de comparaison TAS / TTAS
 │       ├── tas/
+│       │   ├── benchmark_tas.sh       # Mesures des programmes adaptés (tâche 2.5)
+│       │   ├── philosophes_tas.c      # Tâche 2.5
+│       │   ├── producer_consumer_tas.c
+│       │   ├── reader_writer_tas.c
+│       │   ├── sem_tas.h              # Interface sémaphore (tâche 2.4)
 │       │   └── tas.h                  # Verrou test-and-set (tâche 2.1)
 │       └── tatas/
+│           ├── benchmark_tatas.sh     # Mesures des programmes adaptés (tâche 2.5)
+│           ├── philosophes_tatas.c    # Tâche 2.5
+│           ├── producer_consumer_tatas.c
+│           ├── reader_writer_tatas.c
+│           ├── sem_tatas.h            # Interface sémaphore (tâche 2.4)
 │           └── tatas.h                # Verrou test-and-test-and-set (tâche 2.3)
 └── bin/                         # Binaires générés par make (ignoré par Git)
 ```
@@ -77,8 +87,21 @@ dédiée et sont versionnés. Ils ne sont jamais supprimés par `make clean` ni 
    - Double boucle : `xchg` puis attente sur une lecture `volatile` avant de retenter.
    - Les résultats TAS et TTAS sont tracés sur un même graphique.
 
-Les tâches 2.4 (interface sémaphore) et 2.5 (adaptation des trois programmes de la partie 1)
-restent à implémenter.
+4. **Tâche 2.4 – Interface sémaphore (`src/part2/tas/sem_tas.h`, `src/part2/tatas/sem_tatas.h`)**
+   - Interface construite au-dessus des verrous `tas.h` et `tatas.h`.
+   - Elle ne repose pas sur les primitives POSIX `sem_wait`, `sem_post`, `sem_init` ou
+     `sem_destroy`, ni sur un `pthread_mutex_t`.
+   - Les opérations d'attente et de signalisation bloquent ou réveillent les threads à l'aide du
+     verrou à attente active fourni.
+
+5. **Tâche 2.5 – Adaptation des trois programmes (`src/part2/tas/`, `src/part2/tatas/`)**
+   - Les problèmes des philosophes, des producteurs-consommateurs et des lecteurs-écrivains sont
+     réimplémentés avec les sémaphores des tâches 2.4, une version `_tas` et une version `_tatas`.
+   - Les interfaces CLI et les volumes d'accès restent identiques à la partie 1.
+   - Le traitement CPU des producteurs-consommateurs reste hors section critique, tandis que celui
+     des lecteurs-écrivains reste dans la section critique.
+   - Les courbes POSIX, TAS et TTAS de chaque problème sont superposées dans les trois graphiques
+     de la partie 1.
 
 ## Commandes principales (`Makefile`)
 
@@ -98,11 +121,14 @@ Exécutables générés dans `bin/` :
 - `bin/producer_consumer`
 - `bin/reader_writer`
 - `bin/compare_lock`
+- `bin/philosophes_tas`, `bin/producer_consumer_tas`, `bin/reader_writer_tas`
+- `bin/philosophes_tatas`, `bin/producer_consumer_tatas`, `bin/reader_writer_tatas`
 
 ### 2. Tests
 
 Lance chaque binaire avec une configuration minimale et vérifie les arguments invalides de
-`compare_lock` :
+`compare_lock`. Les six programmes adaptés sont exécutés sous `timeout 120` afin de détecter un
+éventuel interblocage :
 
 ```bash
 make test
@@ -119,13 +145,19 @@ make benchmark TARGET=producer_consumer
 make benchmark TARGET=reader_writer
 ```
 
-### 4. Benchmark de la partie 2
+### 4. Benchmarks de la partie 2
 
-Mesure les verrous TAS et TTAS et enregistre les CSV dans `data/` :
+Mesure les verrous TAS et TTAS, puis les trois programmes adaptés pour chaque verrou, et enregistre
+les CSV dans `data/` :
 
 ```bash
+make benchmark-tas
+make benchmark-tatas
 make benchmark-part2
 ```
+
+`make benchmark-tas` et `make benchmark-tatas` acceptent les mêmes sélecteurs que la partie 1 :
+`TARGET=philosophes`, `TARGET=producer_consumer` ou `TARGET=reader_writer`.
 
 ### 5. Sauvegarde des résultats studsrv
 
@@ -140,7 +172,9 @@ make save-studsrv FEEDBACK=mon_feedback.txt
 ### 6. Génération des graphiques
 
 Trace les graphiques conformes aux consignes (axe Y commençant à 0, moyenne avec barres d'erreur
-représentant l'écart-type) :
+représentant l'écart-type). Chaque graphique de problème superpose les séries POSIX, TAS et TTAS
+lorsque les CSV correspondants sont présents ; le graphique `compare_lock` superpose les verrous
+TAS et TTAS :
 
 ```bash
 make plot
@@ -176,8 +210,9 @@ make zip
 Les configurations mesurées pour chaque programme de la partie 1 correspondent aux nombres de
 threads totaux suivants : `[2, 4, 8, 16, 32]`, avec 5 répétitions par configuration.
 
-Pour la partie 2, les configurations sont `[1, 2, 4, 8, 16, 32]`, avec 5 répétitions par
-configuration.
+Pour la partie 2, `compare_lock` est mesuré pour `[1, 2, 4, 8, 16, 32]` threads, tandis que les
+trois programmes adaptés TAS et TTAS reprennent les configurations de la partie 1 :
+`[2, 4, 8, 16, 32]`. Chaque configuration est répétée 5 fois.
 
 ### En local
 
