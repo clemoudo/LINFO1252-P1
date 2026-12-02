@@ -35,11 +35,19 @@ bin:
 	mkdir -p bin
 
 test: all
+	@echo "=== Test philosophes ==="
 	./bin/philosophes 2
+	@echo "=== Test producer_consumer ==="
 	./bin/producer_consumer 2 2
+	@echo "=== Test reader_writer ==="
 	./bin/reader_writer 2 2
+	@echo "=== Test compare_lock (tas) ==="
 	./bin/compare_lock tas 2
+	@echo "=== Test compare_lock (tatas) ==="
 	./bin/compare_lock tatas 2
+	@echo "=== Test compare_lock (arguments invalides) ==="
+	@! ./bin/compare_lock type_inconnu 2
+	@! ./bin/compare_lock tas 0
 
 benchmark: all
 	./src/part1/benchmark_part1.sh $(TARGET) | ./data/save_data.sh
@@ -60,8 +68,12 @@ plot:
 
 clean:
 	rm -rf bin
+	rm -f projet1.zip
+	find data -mindepth 1 -maxdepth 1 ! -name 'save_data.sh' ! -name 'studsrv_*' -exec rm -rf {} +
+	find graphes -mindepth 1 -maxdepth 1 ! -name 'generate_plot.py' ! -name 'studsrv_*' -exec rm -rf {} +
 
 zip: clean
-	zip -r projet1.zip Makefile experiments.sh src
+	rm -f projet1.zip
+	zip -r projet1.zip Makefile experiments.sh README.md src graphes/generate_plot.py $(if $(wildcard Rapport.pdf),Rapport.pdf)
 
 .PHONY: all clean test benchmark benchmark-part2 save-studsrv plot clean zip
