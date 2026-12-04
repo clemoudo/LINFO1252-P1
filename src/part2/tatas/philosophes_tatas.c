@@ -3,14 +3,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include "sem_tas.h"
+#include "sem_tatas.h"
 
 #define CYCLES 1000000 // 1 000 000
 
 typedef struct {
     int id;
     int philosophes;
-    sem_tas_t *baguette;
+    sem_tatas_t *baguette;
 } philo_arg_t;
 
 void mange(void) {
@@ -20,7 +20,7 @@ void *philosophe(void *arg) {
     philo_arg_t *data = arg;
     const int id = data->id;
     const int philosophes = data->philosophes;
-    sem_tas_t *baguette = data->baguette;
+    sem_tatas_t *baguette = data->baguette;
 
     const int left = id;
     const int right = (left + 1) % philosophes;
@@ -28,17 +28,17 @@ void *philosophe(void *arg) {
     for (int i = 0; i < CYCLES; i++) {
         // philosophe pense
         if (left < right) {
-            sem_tas_wait(&baguette[left]);
-            sem_tas_wait(&baguette[right]);
+            sem_tatas_wait(&baguette[left]);
+            sem_tatas_wait(&baguette[right]);
         } else {
-            sem_tas_wait(&baguette[right]);
-            sem_tas_wait(&baguette[left]);
+            sem_tatas_wait(&baguette[right]);
+            sem_tatas_wait(&baguette[left]);
         }
 
         mange();
 
-        sem_tas_post(&baguette[left]);
-        sem_tas_post(&baguette[right]);
+        sem_tatas_post(&baguette[left]);
+        sem_tatas_post(&baguette[right]);
     }
 
     return NULL;
@@ -61,12 +61,12 @@ int main(int argc, char **argv) {
     const int philosophes = (int) val;
 
     pthread_t phil[philosophes];
-    sem_tas_t baguette[philosophes];
+    sem_tatas_t baguette[philosophes];
     philo_arg_t args[philosophes];
 
     int err;
     for (int i = 0; i < philosophes; i++) {
-        err = sem_tas_init(&baguette[i], 1);
+        err = sem_tatas_init(&baguette[i], 1);
         if (err != 0) {
             fprintf(stderr, "Erreur lors de l'initialisation des mutex.\n");
             return EXIT_FAILURE;
@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
     }
 
     for (int i = 0; i < philosophes; i++) {
-        err = sem_tas_destroy(&baguette[i]);
+        err = sem_tatas_destroy(&baguette[i]);
         if (err != 0) {
             fprintf(stderr, "Erreur lors de la destruction des mutex.\n");
             return EXIT_FAILURE;
