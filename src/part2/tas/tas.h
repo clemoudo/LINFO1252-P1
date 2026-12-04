@@ -18,8 +18,7 @@ static inline void tas_init(tas_t *lock) {
 }
 
 static inline void tas_lock(tas_t *lock) {
-    while (xchg(&lock->verrou, 1) == 1) {
-    }
+    while (xchg(&lock->verrou, 1) == 1);
 }
 
 static inline void tas_unlock(tas_t *lock) {

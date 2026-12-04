@@ -13,8 +13,7 @@ static inline void tatas_init(tatas_t *lock) {
 
 static inline void tatas_lock(tatas_t *lock) {
     while (xchg(&lock->verrou, 1) == 1) {
-        while (lock->verrou == 1) {
-        }
+        while (lock->verrou == 1);
     }
 }
 
