@@ -11,12 +11,14 @@ cd "$DIR"
 #           tatas_philosophes, tatas_producer_consumer, tatas_reader_writer,
 #           seg_nonphilo, seg_tas_philo, seg_tatas_philo,
 #           seg_tas_philo_low, seg_tas_philo_32,
-#           seg_tatas_philo_low, seg_tatas_philo_32
+#           seg_tas_philo_248, seg_tas_philo_16,
+#           seg_tatas_philo_low, seg_tatas_philo_32,
+#           seg_tatas_philo_248, seg_tatas_philo_16
 # Modifier la valeur par défaut avant chaque zip envoyé au serveur.
 #
-# Les segments seg_*_philo_32 n'émettent pas d'en-tête de section : concaténer
-# leur sortie après celle du segment seg_*_philo_low correspondant, puis passer
-# le flux combiné à data/save_data.sh.
+# Les segments seg_*_philo_16 et seg_*_philo_32 n'émettent pas d'en-tête de
+# section : concaténer leur sortie après celle du segment seg_*_philo_248
+# correspondant, puis passer le flux combiné à data/save_data.sh.
 # seg_tas_philo et seg_tatas_philo restent des segments locaux : ils peuvent
 # dépasser la limite de 6 minutes du serveur.
 SEGMENT="${1:-${SEGMENT:-all}}"
@@ -67,11 +69,23 @@ case "$SEGMENT" in
     seg_tas_philo_low)
         run_tas philosophes 2,4,8,16
         ;;
+    seg_tas_philo_248)
+        run_tas philosophes 2,4,8
+        ;;
+    seg_tas_philo_16)
+        run_tas philosophes 16 0
+        ;;
     seg_tas_philo_32)
         run_tas philosophes 32 0
         ;;
     seg_tatas_philo_low)
         run_tatas philosophes 2,4,8,16
+        ;;
+    seg_tatas_philo_248)
+        run_tatas philosophes 2,4,8
+        ;;
+    seg_tatas_philo_16)
+        run_tatas philosophes 16 0
         ;;
     seg_tatas_philo_32)
         run_tatas philosophes 32 0
