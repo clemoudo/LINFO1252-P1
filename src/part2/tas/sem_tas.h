@@ -2,6 +2,7 @@
 #define SEM_TAS_H
 #include <stdbool.h>
 #include <stdlib.h>
+#include <sched.h>
 #include "tas.h"
 
 typedef struct {
@@ -25,6 +26,7 @@ static inline int sem_tas_wait(sem_tas_t *s) {
             return EXIT_SUCCESS;
         }
         tas_unlock(&s->lock);
+        sched_yield();
     }
 }
 
