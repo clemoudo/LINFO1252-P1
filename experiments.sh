@@ -23,6 +23,8 @@ cd "$DIR"
 # dépasser la limite de 6 minutes du serveur.
 SEGMENT="${1:-${SEGMENT:-all}}"
 
+echo "Segment exécuté : $SEGMENT" >&2
+
 run_part1()        { ./src/part1/benchmark_part1.sh all; }
 run_compare_lock() { ./src/part2/benchmark_compare_lock.sh; }
 run_tas()          { ./src/part2/tas/benchmark_tas.sh "${1:-all}" "${2:-}" "${3:-1}"; }
