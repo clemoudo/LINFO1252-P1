@@ -1,6 +1,6 @@
 #include <errno.h>
 #include <pthread.h>
-#include <semaphore.h>
+#include "sem_tas.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -12,9 +12,9 @@
 static int buffer[TAILLE];
 static int index_ecriture = 0;
 static int index_lecture = 0;
-static pthread_mutex_t mutex;
-static sem_t vide;
-static sem_t plein;
+static sem_tas_t mutex;
+static sem_tas_t vide;
+static sem_tas_t plein;
 
 typedef struct {
     int id;
@@ -43,12 +43,12 @@ void *producteur(void *arg) {
     for (int i = 0; i < data->nb; i++) {
         traitement();
 
-        sem_wait(&vide);
-        pthread_mutex_lock(&mutex);
+        sem_tas_wait(&vide);
+        sem_tas_wait(&mutex);
         buffer[index_ecriture] = data->id;
         index_ecriture = (index_ecriture + 1) % TAILLE;
-        pthread_mutex_unlock(&mutex);
-        sem_post(&plein);
+        sem_tas_post(&mutex);
+        sem_tas_post(&plein);
     }
 
     return NULL;
@@ -62,12 +62,12 @@ void *consommateur(void *arg) {
     const prodcons_arg_t *data = arg;
 
     for (int i = 0; i < data->nb; i++) {
-        sem_wait(&plein);
-        pthread_mutex_lock(&mutex);
+        sem_tas_wait(&plein);
+        sem_tas_wait(&mutex);
         const int valeur = buffer[index_lecture];
         index_lecture = (index_lecture + 1) % TAILLE;
-        pthread_mutex_unlock(&mutex);
-        sem_post(&vide);
+        sem_tas_post(&mutex);
+        sem_tas_post(&vide);
 
         (void)valeur;
         traitement();
@@ -108,12 +108,12 @@ int main(int argc, char **argv) {
     prodcons_arg_t args_prod[nb_prod];
     prodcons_arg_t args_cons[nb_cons];
 
-    int err = pthread_mutex_init(&mutex, NULL);
+    int err = sem_tas_init(&mutex, 1);
     if (err != 0) {
         fprintf(stderr, "Erreur lors de l'initialisation du mutex.\n");
         return EXIT_FAILURE;
     }
-    if (sem_init(&vide, 0, TAILLE) != 0 || sem_init(&plein, 0, 0) != 0) {
+    if (sem_tas_init(&vide, TAILLE) != 0 || sem_tas_init(&plein, 0) != 0) {
         fprintf(stderr, "Erreur lors de l'initialisation des sémaphores.\n");
         return EXIT_FAILURE;
     }
@@ -156,9 +156,9 @@ int main(int argc, char **argv) {
         }
     }
 
-    sem_destroy(&vide);
-    sem_destroy(&plein);
-    pthread_mutex_destroy(&mutex);
+    sem_tas_destroy(&vide);
+    sem_tas_destroy(&plein);
+    sem_tas_destroy(&mutex);
 
     return EXIT_SUCCESS;
 }

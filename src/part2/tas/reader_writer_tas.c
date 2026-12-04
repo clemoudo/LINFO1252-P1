@@ -1,6 +1,6 @@
 #include <errno.h>
 #include <pthread.h>
-#include <semaphore.h>
+#include "sem_tas.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -14,11 +14,11 @@ typedef struct {
     int nb_operations;
 } rw_arg_t;
 
-pthread_mutex_t mutex_write;
-pthread_mutex_t mutex_read;
-sem_t wsem;
-sem_t rsem;
-sem_t z;
+sem_tas_t mutex_write;
+sem_tas_t mutex_read;
+sem_tas_t wsem;
+sem_tas_t rsem;
+sem_tas_t z;
 int writecount = 0; // nombre de writers
 int readcount = 0; // nombre de readers
 
@@ -36,23 +36,23 @@ void *writer(void *args) {
     rw_arg_t *data = args;
 
     for (int i = 0; i < data->nb_operations; i++) {
-        pthread_mutex_lock(&mutex_write);
+        sem_tas_wait(&mutex_write);
         writecount++;
         if (writecount == 1) {
-            sem_wait(&rsem);
+            sem_tas_wait(&rsem);
         }
-        pthread_mutex_unlock(&mutex_write);
+        sem_tas_post(&mutex_write);
 
-        sem_wait(&wsem);
+        sem_tas_wait(&wsem);
         db_access();
-        sem_post(&wsem);
+        sem_tas_post(&wsem);
 
-        pthread_mutex_lock(&mutex_write);
+        sem_tas_wait(&mutex_write);
         writecount--;
         if (writecount == 0) {
-            sem_post(&rsem);
+            sem_tas_post(&rsem);
         }
-        pthread_mutex_unlock(&mutex_write);
+        sem_tas_post(&mutex_write);
     }
 
     return NULL;
@@ -62,27 +62,27 @@ void *reader(void *args) {
     rw_arg_t *data = args;
 
     for (int i = 0; i < data->nb_operations; i++) {
-        sem_wait(&z);
-        sem_wait(&rsem);
+        sem_tas_wait(&z);
+        sem_tas_wait(&rsem);
 
-        pthread_mutex_lock(&mutex_read);
+        sem_tas_wait(&mutex_read);
         readcount++;
         if (readcount == 1) {
-            sem_wait(&wsem);
+            sem_tas_wait(&wsem);
         }
-        pthread_mutex_unlock(&mutex_read);
+        sem_tas_post(&mutex_read);
 
-        sem_post(&rsem);
-        sem_post(&z);
+        sem_tas_post(&rsem);
+        sem_tas_post(&z);
 
         db_access();
 
-        pthread_mutex_lock(&mutex_read);
+        sem_tas_wait(&mutex_read);
         readcount--;
         if (readcount == 0) {
-            sem_post(&wsem);
+            sem_tas_post(&wsem);
         }
-        pthread_mutex_unlock(&mutex_read);
+        sem_tas_post(&mutex_read);
     }
 
     return NULL;
@@ -101,14 +101,14 @@ int main(int argc, char **argv) {
         fprintf(stderr, "Erreur: le nombre d'écrivains doit être un entier supérieur ou égal à 1.\n");
         return EXIT_FAILURE;
     }
-    const int nb_writers = (int)val_nb_writers;
+    const int nb_writers = (int) val_nb_writers;
 
     long val_nb_readers = strtol(argv[2], &endptr, 10);
     if (errno != 0 || *endptr != '\0' || endptr == argv[2] || val_nb_readers < 1) {
         fprintf(stderr, "Erreur: le nombre de lecteurs doit être un entier supérieur ou égal à 1.\n");
         return EXIT_FAILURE;
     }
-    const int nb_readers = (int)val_nb_readers;
+    const int nb_readers = (int) val_nb_readers;
 
     pthread_t writers[nb_writers];
     pthread_t readers[nb_readers];
@@ -116,13 +116,13 @@ int main(int argc, char **argv) {
     rw_arg_t rargs[nb_readers];
 
     // --- SEM INIT ---
-    if (sem_init(&wsem, 0, 1) != 0 || sem_init(&rsem, 0, 1) != 0 || sem_init(&z, 0, 1) != 0) {
+    if (sem_tas_init(&wsem, 1) != 0 || sem_tas_init(&rsem, 1) != 0 || sem_tas_init(&z, 1) != 0) {
         fprintf(stderr, "Erreur lors de l'initialisation des sémaphores.\n");
         return EXIT_FAILURE;
     }
 
     // --- MUTEX INIT ---
-     if (pthread_mutex_init(&mutex_write, NULL) != 0 || pthread_mutex_init(&mutex_read, NULL) != 0) {
+    if (sem_tas_init(&mutex_write, 1) != 0 || sem_tas_init(&mutex_read, 1) != 0) {
         fprintf(stderr, "Erreur lors de l'initialisation des mutex.\n");
         return EXIT_FAILURE;
     }
@@ -167,13 +167,13 @@ int main(int argc, char **argv) {
     }
 
     // --- SEM DESTROY ---
-    if (sem_destroy(&wsem) != 0 || sem_destroy(&rsem) != 0 || sem_destroy(&z) != 0) {
+    if (sem_tas_destroy(&wsem) != 0 || sem_tas_destroy(&rsem) != 0 || sem_tas_destroy(&z) != 0) {
         fprintf(stderr, "Erreur lors de la destruction des sémaphores.\n");
         return EXIT_FAILURE;
     }
 
     // --- MUTEX DESTROY ---
-    if (pthread_mutex_destroy(&mutex_write) != 0 || pthread_mutex_destroy(&mutex_read) != 0) {
+    if (sem_tas_destroy(&mutex_write) != 0 || sem_tas_destroy(&mutex_read) != 0) {
         fprintf(stderr, "Erreur lors de la destruction des mutex.\n");
         return EXIT_FAILURE;
     }
