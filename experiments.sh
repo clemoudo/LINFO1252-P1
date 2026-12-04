@@ -11,7 +11,7 @@ cd "$DIR"
 #           tatas_philosophes, tatas_producer_consumer, tatas_reader_writer,
 #           seg_nonphilo, seg_tas_philo, seg_tatas_philo,
 #           seg_tas_philo_low, seg_tas_philo_32,
-#           seg_tas_philo_248, seg_tas_philo_16,
+#           seg_tas_philo_248, seg_tas_philo_16, seg_tas_philo_2,
 #           seg_tatas_philo_low, seg_tatas_philo_32,
 #           seg_tatas_philo_248, seg_tatas_philo_16
 # Modifier la valeur par défaut avant chaque zip envoyé au serveur.
@@ -70,6 +70,9 @@ case "$SEGMENT" in
         ;;
     seg_tas_philo_low)
         run_tas philosophes 2,4,8,16
+        ;;
+    seg_tas_philo_2)
+        run_tas philosophes 2
         ;;
     seg_tas_philo_248)
         run_tas philosophes 2,4,8
