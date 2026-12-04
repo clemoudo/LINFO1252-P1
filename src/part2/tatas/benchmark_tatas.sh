@@ -13,15 +13,6 @@ CONFIGS=(2 4 8 16 32)
 REPETITIONS=5
 TARGET="${1:-all}"
 
-# Sous-ensemble optionnel de configurations, ex. "2,4,8,16" (défaut: toutes).
-if [ -n "${2:-}" ]; then
-    IFS=',' read -r -a CONFIGS <<< "$2"
-fi
-
-# 0 pour n'émettre ni l'en-tête de section ni la ligne de colonnes. Permet de
-# répartir une même section sur plusieurs exécutions puis de concaténer.
-EMIT_HEADER="${3:-1}"
-
 # Localiser le binaire time
 if [ -x "/usr/bin/time" ]; then
     TIME_BIN="/usr/bin/time"
@@ -46,10 +37,8 @@ benchmark() {
     local binary="./bin/${prog}_tatas"
 
     # Balise de début de section pour les scripts de parsing
-    if [ "$EMIT_HEADER" != "0" ]; then
-        echo "=== $section ==="
-        echo "threads,run1,run2,run3,run4,run5"
-    fi
+    echo "=== $section ==="
+    echo "threads,run1,run2,run3,run4,run5"
 
     for total_threads in "${CONFIGS[@]}"; do
         local line="$total_threads"
